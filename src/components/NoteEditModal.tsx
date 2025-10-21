@@ -84,7 +84,6 @@ export function NoteEditModal({
 
       onClose();
     } catch (error) {
-      console.error("Error saving note:", error);
       alert("Error al guardar la nota");
     } finally {
       setIsSaving(false);

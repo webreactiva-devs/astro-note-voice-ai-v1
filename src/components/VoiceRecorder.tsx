@@ -36,41 +36,30 @@ export function VoiceRecorder({ className }: VoiceRecorderProps) {
 
 
   const handleTranscribe = async () => {
-    console.log('handleTranscribe called')
-    console.log('audioBlob:', audioBlob)
-    
     if (!audioBlob) {
-      console.log('No audio blob available')
       return
     }
 
     setIsTranscribing(true)
-    
+
     try {
-      console.log('Starting transcription...')
       const formData = new FormData()
       formData.append('audio', audioBlob, 'recording.webm')
-      
-      console.log('Making request to /api/transcribe...')
+
       const response = await fetch('/api/transcribe', {
         method: 'POST',
         body: formData
       })
-      
-      console.log('Response status:', response.status)
-      
+
       if (response.ok) {
         const result = await response.json()
-        console.log('Transcription result:', result)
         setTranscription(result.transcription)
         setShowTranscriptionModal(true)
       } else {
         const error = await response.json()
-        console.error('API error:', error)
         await toast.error(`Error: ${error.error}`)
       }
     } catch (error) {
-      console.error('Error transcribing:', error)
       await toast.error('Error al transcribir el audio')
     } finally {
       setIsTranscribing(false)
@@ -79,8 +68,6 @@ export function VoiceRecorder({ className }: VoiceRecorderProps) {
 
   const handleSaveTranscription = async (editedTranscription: string) => {
     try {
-      console.log('Saving transcription as note:', editedTranscription)
-      
       const response = await fetch('/api/notes', {
         method: 'POST',
         headers: {
@@ -91,18 +78,15 @@ export function VoiceRecorder({ className }: VoiceRecorderProps) {
           isTranscription: true
         })
       })
-      
+
       if (response.ok) {
         const result = await response.json()
-        console.log('Note saved:', result)
         await toast.success('¡Nota guardada exitosamente!')
       } else {
         const error = await response.json()
-        console.error('Error saving note:', error)
         await toast.error(`Error al guardar: ${error.error}`)
       }
     } catch (error) {
-      console.error('Error saving transcription:', error)
       await toast.error('Error al guardar la transcripción')
     }
   }

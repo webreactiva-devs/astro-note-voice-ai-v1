@@ -16,7 +16,7 @@ export function LogoutButton({ className }: LogoutButtonProps) {
       await authClient.signOut();
       window.location.href = "/login";
     } catch (error) {
-      console.error("Error logging out:", error);
+      // Silent fail - user is still redirected on next attempt
     } finally {
       setIsLoading(false);
     }

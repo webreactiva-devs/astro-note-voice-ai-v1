@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { authenticateRequest, createUnauthorizedResponse, createServerErrorResponse } from '@/lib/middleware';
 import { withRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
 import { database } from '@/lib/database';
+import { logger } from '@/lib/logger';
 
 export const GET: APIRoute = async ({ request }) => {
   try {
@@ -43,7 +44,7 @@ export const GET: APIRoute = async ({ request }) => {
     );
 
   } catch (error) {
-    console.error('Error in GET /api/notes/count:', error);
+    logger.error('Notes count GET error', error);
     
     // Handle authentication errors
     if (error instanceof Error && error.message === 'Unauthorized') {

@@ -102,7 +102,8 @@ export function useAudioVisualizer(
       // Start the animation loop
       drawWaveform()
     } catch (error) {
-      console.error('Error starting audio visualization:', error)
+      // Visualization error - silent fail for better UX
+      // The recording will still work without visualization
     }
   }, [fftSize, smoothingTimeConstant, minDecibels, maxDecibels, drawWaveform])
 

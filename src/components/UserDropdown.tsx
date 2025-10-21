@@ -38,7 +38,7 @@ export function UserDropdown({
       await authClient.signOut();
       window.location.href = "/login";
     } catch (error) {
-      console.error("Error logging out:", error);
+      // Silent fail - user is still redirected on next attempt
     }
   };
 
