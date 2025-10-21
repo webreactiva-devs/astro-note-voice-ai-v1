@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logger, logConfigValidation } from "./logger";
 
 // ===========================================
 // VALIDATION SCHEMAS
@@ -172,7 +173,8 @@ function isTestEnvironment(): boolean {
 export function validateConfig(): Config {
   const env = loadEnvVars();
 
-  console.log(env);
+  // NEVER log environment variables as they contain secrets
+  // Use logger.debug() with sanitization if needed
 
   // In test environment, provide sensible defaults
   if (isTestEnvironment()) {
@@ -190,7 +192,7 @@ export function validateConfig(): Config {
     try {
       return envSchema.parse(testDefaults);
     } catch (error) {
-      console.warn("Test config validation failed, using fallback");
+      logger.warn("Test config validation failed, using fallback");
       return testDefaults as any;
     }
   }
@@ -203,7 +205,7 @@ export function validateConfig(): Config {
       validatedConfig.ENABLE_DEBUG_LOGS &&
       validatedConfig.NODE_ENV === "development"
     ) {
-      console.log("✅ Environment configuration validated:", {
+      logger.debug("Environment configuration validated", {
         NODE_ENV: validatedConfig.NODE_ENV,
         USE_LOCAL_DB: validatedConfig.USE_LOCAL_DB,
         USE_CDN: validatedConfig.USE_CDN,
@@ -212,26 +214,36 @@ export function validateConfig(): Config {
           transcription: validatedConfig.RATE_LIMIT_TRANSCRIPTION,
           notes: validatedConfig.RATE_LIMIT_NOTES,
         },
-        // DO NOT log secrets
+        // Secrets are automatically redacted by logger
       });
     }
+
+    logConfigValidation(true);
 
     return validatedConfig;
   } catch (error) {
     if (error instanceof z.ZodError) {
-      console.error("❌ Environment configuration error:");
-      error.errors.forEach((err) => {
-        console.error(`  - ${err.path.join(".")}: ${err.message}`);
+      const errorMessages = error.errors.map(
+        (err) => `${err.path.join(".")}: ${err.message}`
+      );
+
+      logger.error("❌ Environment configuration error", {
+        errors: errorMessages,
+        hint: "See .env.example for required variables"
       });
 
-      // Show example of minimal configuration
-      console.error("\n💡 Minimal required configuration:");
-      console.error(
-        "  - BETTER_AUTH_SECRET=your-super-secure-secret-at-least-32-characters"
-      );
-      console.error("  - GROQ_API_KEY=gsk_your-groq-api-key");
-      console.error("  - USE_LOCAL_DB=true (for local development)");
-      console.error("\n📖 See .env.example for more details");
+      logConfigValidation(false, errorMessages);
+
+      // Show minimal configuration in development only
+      if (env.NODE_ENV === "development" || env.NODE_ENV === "test") {
+        logger.info("💡 Minimal required configuration:", {
+          variables: [
+            "BETTER_AUTH_SECRET=your-super-secure-secret-at-least-32-characters",
+            "GROQ_API_KEY=gsk_your-groq-api-key",
+            "USE_LOCAL_DB=true (for local development)"
+          ]
+        });
+      }
     }
 
     throw new Error(
@@ -298,7 +310,7 @@ if (typeof window === "undefined") {
   try {
     validateConfig();
   } catch (error) {
-    console.error("❌ Critical configuration error:", error);
+    logger.fatal("❌ Critical configuration error", error);
     // In development and test, continue with warnings
     // In production, this should fail the build
     const config = loadEnvVars();

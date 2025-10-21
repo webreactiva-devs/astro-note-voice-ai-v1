@@ -39,7 +39,7 @@ export function TranscriptionModal({
       await onSave(editedText)
       onClose()
     } catch (error) {
-      console.error('Error saving transcription:', error)
+      // Error already handled by parent component with toast
     } finally {
       setIsSaving(false)
     }

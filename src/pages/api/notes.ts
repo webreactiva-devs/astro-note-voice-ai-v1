@@ -9,6 +9,7 @@ import { validateNoteContent, sanitizeContent } from "@/lib/validation";
 import { withRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { database } from "@/lib/database";
 import { organizeIdeas, generateTitleAndTags } from "@/lib/ai-service";
+import { logger, logAPIRequest, logAPIResponse } from "@/lib/logger";
 
 // Utility function to generate unique ID
 function generateId(): string {
@@ -16,9 +17,13 @@ function generateId(): string {
 }
 
 export const POST: APIRoute = async ({ request }) => {
+  const startTime = Date.now();
+
   try {
     // Authenticate request
     const user = await authenticateRequest(request);
+
+    logAPIRequest('POST', '/api/notes', user.id);
 
     // Apply rate limiting
     const rateLimitResult = withRateLimit(user.id, "notes", RATE_LIMITS.notes);
@@ -51,14 +56,14 @@ export const POST: APIRoute = async ({ request }) => {
 
     // If it's a transcription, organize the ideas and store both versions
     if (isTranscription) {
-      console.log("Organizing transcription ideas...");
+      logger.debug("Organizing transcription ideas", { userId: user.id });
       organizedContent = await organizeIdeas(processedContent);
       // For transcriptions, use the organized content for title/tags generation
       processedContent = organizedContent;
     }
 
     // Generate title and tags from the processed content
-    console.log("Generating title and tags...");
+    logger.debug("Generating title and tags", { userId: user.id });
     const { title, tags } = await generateTitleAndTags(processedContent);
 
     // Generate unique ID
@@ -66,7 +71,7 @@ export const POST: APIRoute = async ({ request }) => {
 
     // Save note to database with both content and organizedContent
     await database.execute({
-      sql: `INSERT INTO notes (id, userId, title, content, organizedContent, tags, createdAt, updatedAt) 
+      sql: `INSERT INTO notes (id, userId, title, content, organizedContent, tags, createdAt, updatedAt)
             VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
       args: [
         noteId,
@@ -77,6 +82,15 @@ export const POST: APIRoute = async ({ request }) => {
         JSON.stringify(tags),
       ],
     });
+
+    logger.info('Note created successfully', {
+      userId: user.id,
+      noteId,
+      isTranscription,
+      duration: Date.now() - startTime,
+    });
+
+    logAPIResponse('POST', '/api/notes', 201, Date.now() - startTime);
 
     return new Response(
       JSON.stringify({
@@ -99,7 +113,8 @@ export const POST: APIRoute = async ({ request }) => {
       }
     );
   } catch (error) {
-    console.error("Error in POST /api/notes:", error);
+    logger.error("Notes POST error", error);
+    logAPIResponse('POST', '/api/notes', 500, Date.now() - startTime);
 
     // Handle authentication errors
     if (error instanceof Error && error.message === "Unauthorized") {
@@ -111,9 +126,13 @@ export const POST: APIRoute = async ({ request }) => {
 };
 
 export const GET: APIRoute = async ({ request, url }) => {
+  const startTime = Date.now();
+
   try {
     // Authenticate request
     const user = await authenticateRequest(request);
+
+    logAPIRequest('GET', '/api/notes', user.id);
 
     // Apply rate limiting
     const rateLimitResult = withRateLimit(user.id, "notes", RATE_LIMITS.notes);
@@ -237,7 +256,8 @@ export const GET: APIRoute = async ({ request, url }) => {
       }
     );
   } catch (error) {
-    console.error("Error in GET /api/notes:", error);
+    logger.error("Notes GET error", error);
+    logAPIResponse('GET', '/api/notes', 500, Date.now() - startTime);
 
     // Handle authentication errors
     if (error instanceof Error && error.message === "Unauthorized") {

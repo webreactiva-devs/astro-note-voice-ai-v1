@@ -1,5 +1,6 @@
 import { getConfig } from './config';
 import { loadPrompt, getPromptConfig } from './prompts';
+import { logger } from './logger';
 
 interface AIResponse {
   content: string;
@@ -53,7 +54,7 @@ async function callGroqAPI(
       success: true
     };
   } catch (error) {
-    console.error('Groq API error:', error);
+    logger.error('Groq API call failed', error);
     return {
       content: '',
       success: false,
@@ -81,7 +82,7 @@ export async function generateTitle(content: string): Promise<string> {
     
     return response.success ? response.content : 'Nota de voz';
   } catch (error) {
-    console.error('Error generating title:', error);
+    logger.error('Title generation failed', error);
     return 'Nota de voz';
   }
 }
@@ -112,7 +113,7 @@ export async function generateTags(content: string): Promise<string[]> {
     
     return [];
   } catch (error) {
-    console.error('Error generating tags:', error);
+    logger.error('Tags generation failed', error);
     return [];
   }
 }
@@ -136,7 +137,7 @@ export async function organizeIdeas(transcription: string): Promise<string> {
     
     return response.success ? response.content : transcription;
   } catch (error) {
-    console.error('Error organizing ideas:', error);
+    logger.error('Ideas organization failed', error);
     return transcription; // Return original if organization fails
   }
 }

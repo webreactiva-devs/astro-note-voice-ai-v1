@@ -12,6 +12,7 @@ import {
 } from "@/lib/validation";
 import { withRateLimit, RATE_LIMITS } from "@/lib/rate-limiter";
 import { database } from "@/lib/database";
+import { logger } from "@/lib/logger";
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -158,7 +159,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
       }
     );
   } catch (error) {
-    console.error("Error in PUT /api/notes/[id]:", error);
+    logger.error("Note PUT error", error);
 
     // Handle authentication errors
     if (error instanceof Error && error.message === "Unauthorized") {
@@ -238,7 +239,7 @@ export const DELETE: APIRoute = async ({ request, params }) => {
       }
     );
   } catch (error) {
-    console.error("Error in DELETE /api/notes/[id]:", error);
+    logger.error("Note DELETE error", error);
 
     // Handle authentication errors
     if (error instanceof Error && error.message === "Unauthorized") {

@@ -3,13 +3,17 @@ import { authenticateRequest, createUnauthorizedResponse, createBadRequestRespon
 import { validateAudioFile } from '@/lib/validation';
 import { withRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
 import { getConfig } from '@/lib/config';
+import { logger, logAPIRequest, logAPIResponse } from '@/lib/logger';
 
 export const POST: APIRoute = async ({ request }) => {
   const config = getConfig();
-  
+  const startTime = Date.now();
+
   try {
     // Authenticate request
     const user = await authenticateRequest(request);
+
+    logAPIRequest('POST', '/api/transcribe', user.id);
     
     // Apply rate limiting
     const rateLimitResult = withRateLimit(user.id, 'transcription', RATE_LIMITS.transcription);
@@ -72,11 +76,18 @@ export const POST: APIRoute = async ({ request }) => {
 
       if (!groqResponse.ok) {
         const errorText = await groqResponse.text();
-        console.error('Error de Groq API:', errorText);
-        
+
+        logger.error('Groq API transcription error', {
+          status: groqResponse.status,
+          userId: user.id,
+          errorPreview: errorText.substring(0, 200),
+        });
+
+        logAPIResponse('POST', '/api/transcribe', 502, Date.now() - startTime);
+
         return new Response(
-          JSON.stringify({ 
-            error: 'Error en la transcripción', 
+          JSON.stringify({
+            error: 'Error en la transcripción',
             details: groqResponse.status === 429 ? 'Límite de rate excedido' : 'Error del servicio'
           }),
           { status: 502, headers: { 'Content-Type': 'application/json' } }
@@ -84,40 +95,56 @@ export const POST: APIRoute = async ({ request }) => {
       }
 
       const transcriptionResult = await groqResponse.json();
-      
+
       // Verificar que hay texto en la transcripción
       if (!transcriptionResult.text || transcriptionResult.text.trim() === '') {
+        logger.warn('Empty transcription result', { userId: user.id });
+        logAPIResponse('POST', '/api/transcribe', 422, Date.now() - startTime);
+
         return new Response(
           JSON.stringify({ error: 'No se pudo transcribir el audio' }),
           { status: 422, headers: { 'Content-Type': 'application/json' } }
         );
       }
 
+      logger.info('Transcription successful', {
+        userId: user.id,
+        textLength: transcriptionResult.text.length,
+        duration: Date.now() - startTime,
+      });
+
+      logAPIResponse('POST', '/api/transcribe', 200, Date.now() - startTime);
+
       return new Response(
-        JSON.stringify({ 
+        JSON.stringify({
           transcription: transcriptionResult.text.trim(),
-          success: true 
+          success: true
         }),
-        { 
-          status: 200, 
-          headers: { 
+        {
+          status: 200,
+          headers: {
             'Content-Type': 'application/json',
             ...rateLimitResult.headers
-          } 
+          }
         }
       );
 
     } catch (fetchError) {
       clearTimeout(timeoutId);
-      
+
       if (fetchError instanceof Error && fetchError.name === 'AbortError') {
+        logger.warn('Transcription timeout', { userId: user.id });
+        logAPIResponse('POST', '/api/transcribe', 408, Date.now() - startTime);
+
         return new Response(
           JSON.stringify({ error: 'Timeout: La transcripción tardó demasiado' }),
           { status: 408, headers: { 'Content-Type': 'application/json' } }
         );
       }
 
-      console.error('Error en fetch a Groq:', fetchError);
+      logger.error('Groq API fetch error', fetchError);
+      logAPIResponse('POST', '/api/transcribe', 503, Date.now() - startTime);
+
       return new Response(
         JSON.stringify({ error: 'Error de conexión con el servicio de transcripción' }),
         { status: 503, headers: { 'Content-Type': 'application/json' } }
@@ -125,13 +152,14 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
   } catch (error) {
-    console.error('Error en /api/transcribe:', error);
-    
+    logger.error('Transcribe API error', error);
+    logAPIResponse('POST', '/api/transcribe', 500, Date.now() - startTime);
+
     // Handle authentication errors
     if (error instanceof Error && error.message === 'Unauthorized') {
       return createUnauthorizedResponse();
     }
-    
+
     return createServerErrorResponse('Error interno del servidor');
   }
 };

@@ -84,10 +84,10 @@ export function useAudioRecorder(): AudioRecorderState & AudioRecorderControls {
       }
       
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { 
-          type: mimeType || 'audio/webm' 
+        const audioBlob = new Blob(audioChunksRef.current, {
+          type: mimeType || 'audio/webm'
         })
-        console.log('Audio blob created:', audioBlob.size, 'bytes, type:', audioBlob.type)
+        // Audio blob created successfully
         setState(prev => ({ ...prev, audioBlob, isRecording: false }))
         
         // Clean up stream

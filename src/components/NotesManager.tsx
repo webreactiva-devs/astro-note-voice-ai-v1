@@ -65,7 +65,6 @@ export function NotesManager() {
         setNotes([])
       }
     } catch (err) {
-      console.error('Error fetching notes:', err)
       setError('Error connecting to server')
       setNotes([])
     } finally {
@@ -139,7 +138,6 @@ export function NotesManager() {
       }
     } catch (error) {
       await toast.dismiss(toastId)
-      console.error('Error updating note:', error)
       await toast.error('Error al actualizar la nota')
     }
   }
@@ -169,7 +167,6 @@ export function NotesManager() {
         await toast.error(`Error: ${error.error}`)
       }
     } catch (error) {
-      console.error('Error deleting note:', error)
       await toast.error('Error al eliminar la nota')
     } finally {
       setIsDeleting(false)
